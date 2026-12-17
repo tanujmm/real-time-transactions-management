@@ -7,7 +7,7 @@ A Node.js + Express backend service implementing ACID money transfers with doubl
 - **ACID Transfers & Deadlock Prevention:** Uses sorted `SELECT ... FOR UPDATE` row locking on accounts before updating balances.
 - **Double-Entry Ledger:** Every transfer atomically creates a `DEBIT` and `CREDIT` record in `ledger_entries`.
 - **Idempotency (Redis + PostgreSQL Fallback):** Requires `x-idempotency-key` header on `POST /api/v1/transfers` to prevent duplicate transfers and cache responses in Redis, with a PostgreSQL unique constraint fallback.
-- **Transactional Outbox Worker:** Background worker (`outbox.worker.js`) polls `outbox_events` using `FOR UPDATE SKIP LOCKED` with retry handling (up to 3 attempts).
+- **Transactional Outbox Worker:** Background worker (`outbox.worker.js`) polls `outbox_events` using `FOR UPDATE SKIP LOCKED` with per-event `SAVEPOINT` isolation, exponential backoff retries (up to 3 attempts), and HTTP Webhook delivery (with optional `X-Webhook-Signature` HMAC-SHA256 header and local console fallback when `OUTBOX_WEBHOOK_URL` is unset).
 - **Accounts & History APIs:** Create/list accounts, view account ledger entries, and inspect transfer history.
 
 ## Tech Stack
@@ -80,6 +80,7 @@ Transaction-Management/
    ```bash
    npm run worker
    ```
+   - Set `OUTBOX_WEBHOOK_URL` (and optionally `OUTBOX_WEBHOOK_SECRET`) in `backend/.env` to deliver real HTTP `POST` webhooks with an `X-Event-Id` header and `X-Webhook-Signature` (`sha256=...`) signature. If `OUTBOX_WEBHOOK_URL` is left blank, the worker logs simulated deliveries locally.
 
 ## API Endpoints
 
