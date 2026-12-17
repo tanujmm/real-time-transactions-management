@@ -1,0 +1,48 @@
+CREATE TABLE IF NOT EXISTS users(
+    id VARCHAR(36) PRIMARY KEY,
+    name VARCHAR(100) NOT NULL,
+    email VARCHAR(100) UNIQUE NOT NULL,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS accounts(
+    id varchar(36) PRIMARY KEY,
+    user_id VARCHAR(36) REFERENCES users(id) ON DELETE RESTRICT,
+    account_number VARCHAR(30) UNIQUE NOT NULL,
+    balance BIGINT NOT NULL DEFAULT 0 CHECK (balance >= 0),
+    currency VARCHAR(3) DEFAULT 'INR',
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+
+);
+
+CREATE TABLE IF NOT EXISTS transactions(
+    id varchar(36) PRIMARY KEY,
+    idempotency_key VARCHAR(100) UNIQUE NOT NULL,
+    from_account_id VARCHAR(36) REFERENCES accounts(id),
+    to_account_id VARCHAR(36) REFERENCES accounts(id),
+    amount BIGINT NOT NULL CHECK (amount > 0),
+
+    status VARCHAR(20) NOT NULL DEFAULT 'PENDING',
+    failure_reason TEXT,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS ledger_entries(
+    id VARCHAR(36) PRIMARY KEY,
+    transaction_id VARCHAR(36) REFERENCES transactions(id) ON DELETE RESTRICT,
+    account_id VARCHAR(36) REFERENCES accounts(id) ON DELETE RESTRICT,
+    type VARCHAR(10) NOT NULL,
+    amount BIGINT NOT NULL CHECK(amount>0),
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+
+);
+
+CREATE TABLE IF NOT EXISTS outbox_events(
+    id VARCHAR(36) PRIMARY KEY,
+    event_type VARCHAR(50) NOT NULL,
+    payload JSONB NOT NULL,
+    status VARCHAR(20) NOT NULL DEFAULT 'PENDING',
+    retry_count INT DEFAULT 0,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
